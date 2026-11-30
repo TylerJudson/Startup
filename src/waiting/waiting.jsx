@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { connectToGroup } from '../groupSocket.js';
 
 export function Waiting() {
     const groupCode = localStorage.getItem('groupCode') || '????';
@@ -13,8 +14,22 @@ export function Waiting() {
 
     const joined = [...members, ...fakeFriends];
 
-    // ASKS THE SERVICE WHO JOINED EVERY 2 SECONDS
+    // GETS THE GROUP ONCE, AFTER THAT THE WEBSOCKET TELLS US WHAT CHANGED
     React.useEffect(() => {
+        // KEPT HERE SO THE STARTED MESSAGE KNOWS WHO IS PLAYING
+        let names = [];
+
+        function showMembers(emails) {
+            names = emails.map((email) => (email === userName ? 'You' : email));
+            setMembers(names);
+        }
+
+        function goToVote(groupLocation) {
+            localStorage.setItem('location', groupLocation);
+            localStorage.setItem('players', JSON.stringify(names));
+            navigate('/vote');
+        }
+
         async function checkGroup() {
             const response = await fetch(`/api/group/${groupCode}`);
             if (!response.ok) {
@@ -24,20 +39,27 @@ export function Waiting() {
             }
 
             const group = await response.json();
-            const names = group.members.map((email) => (email === userName ? 'You' : email));
-            setMembers(names);
-
-            // THE HOST STARTED SO EVERYONE GOES TO VOTE
+            showMembers(group.members);
             if (group.started && !isHost) {
-                localStorage.setItem('location', group.location);
-                localStorage.setItem('players', JSON.stringify(names));
-                navigate('/vote');
+                goToVote(group.location);
             }
         }
 
-        checkGroup();
-        const timer = setInterval(checkGroup, 2000);
-        return () => clearInterval(timer);
+        const socket = connectToGroup(groupCode, (message) => {
+            if (message.type === 'subscribed') {
+                // CHECK AFTER SUBSCRIBING SO WE DONT MISS ANYONE WHO JOINED IN BETWEEN
+                checkGroup();
+            } else if (message.type === 'error') {
+                setError(message.msg);
+            } else if (message.type === 'members') {
+                showMembers(message.members);
+            } else if (message.type === 'started' && !isHost) {
+                // THE HOST STARTED SO EVERYONE GOES TO VOTE
+                goToVote(message.location);
+            }
+        });
+
+        return () => socket.close();
     }, []);
 
     // FAKE FRIENDS UNTIL THE WEBSOCKET
