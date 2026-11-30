@@ -8,11 +8,8 @@ export function Waiting() {
     const userName = localStorage.getItem('userName');
     const [location, setLocation] = React.useState(localStorage.getItem('location') || '');
     const [members, setMembers] = React.useState(['You']);
-    const [fakeFriends, setFakeFriends] = React.useState([]);
     const [error, setError] = React.useState('');
     const navigate = useNavigate();
-
-    const joined = [...members, ...fakeFriends];
 
     // GETS THE GROUP ONCE, AFTER THAT THE WEBSOCKET TELLS US WHAT CHANGED
     React.useEffect(() => {
@@ -62,23 +59,6 @@ export function Waiting() {
         return () => socket.close();
     }, []);
 
-    // FAKE FRIENDS UNTIL THE WEBSOCKET
-    React.useEffect(() => {
-        const friends = ['Kate', 'Conner', 'Lily'];
-        let i = 0;
-        const timer = setInterval(() => {
-            if (i < friends.length) {
-                const name = friends[i];
-                setFakeFriends((names) => [...names, name]);
-                i++;
-            } else {
-                clearInterval(timer);
-            }
-        }, 2000);
-
-        return () => clearInterval(timer);
-    }, []);
-
     // BROWSER GIVES LAT AND LON, OPENSTREETMAP TURNS THEM INTO A CITY
     function useMyLocation() {
         setError('');
@@ -112,7 +92,7 @@ export function Waiting() {
 
         if (response.ok) {
             localStorage.setItem('location', location);
-            localStorage.setItem('players', JSON.stringify(joined));
+            localStorage.setItem('players', JSON.stringify(members));
             navigate('/vote');
         } else {
             const body = await response.json();
@@ -140,7 +120,7 @@ export function Waiting() {
             <div>
                 <h3>Joined: </h3>
                 <ul className="joined">
-                    {joined.map((name) => (
+                    {members.map((name) => (
                         <li key={name}>{name}</li>
                     ))}
                 </ul>
