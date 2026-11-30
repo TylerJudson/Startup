@@ -17,7 +17,8 @@ export function Waiting() {
         let names = [];
 
         function showMembers(emails) {
-            names = emails.map((email) => (email === userName ? 'You' : email));
+            // SHOWS KATE INSTEAD OF KATE@EXAMPLE.COM
+            names = emails.map((email) => (email === userName ? 'You' : email.split('@')[0]));
             setMembers(names);
         }
 
