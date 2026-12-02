@@ -178,8 +178,8 @@ apiRouter.post('/group/:code/vote', verifyAuth, async (req, res) => {
         await DB.saveVote(req.params.code, req.user.email, req.body.votes || []);
         const allVotes = await DB.getVotes(req.params.code);
         const progress = { voted: allVotes.length, playerCount: group.members.length };
-        // TELLS EVERYONE HOW MANY PEOPLE HAVE VOTED SO FAR
-        sendToGroup(req.params.code, { type: 'voted', ...progress });
+        // TELLS EVERYONE HOW MANY PEOPLE HAVE VOTED SO FAR AND WHO
+        sendToGroup(req.params.code, { type: 'voted', ...progress, whoVoted: allVotes.map((vote) => vote.email) });
         res.send(progress);
     }
 });
@@ -205,7 +205,7 @@ apiRouter.get('/group/:code/results', verifyAuth, async (req, res) => {
     });
     totals.sort((a, b) => b.votes - a.votes);
 
-    res.send({ totals: totals, voted: allVotes.length, playerCount: group.members.length });
+    res.send({ totals: totals, voted: allVotes.length, playerCount: group.members.length, whoVoted: allVotes.map((vote) => vote.email) });
 });
 
 app.use(function (err, req, res, next) {
