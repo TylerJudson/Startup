@@ -18,8 +18,13 @@ function peerProxy(httpServer) {
             } catch {
                 return;
             }
-            if (message.type === 'subscribe') {
-                await subscribe(socket, req, message.code);
+            // A MESSAGE LIKE null WOULD CRASH THE SERVER WITHOUT THE message && CHECK
+            if (message && message.type === 'subscribe') {
+                try {
+                    await subscribe(socket, req, message.code);
+                } catch {
+                    socket.send(JSON.stringify({ type: 'error', msg: 'Could not join the group updates' }));
+                }
             }
         });
 
