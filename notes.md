@@ -53,3 +53,14 @@
 ## db
 - dbConfig.json has hostname, userName, password. in .gitignore so it never goes on github. deployService.sh copies it to the server with the other service/*.json files
 - updateOne with $set only changes the fields you give it. it wont delete a field you just removed from the object, set it to null instead (logout bug in simon)
+
+## websocket
+- ws package on the backend. new WebSocketServer({ server: httpService }) shares the same port 4000 as express, so caddy didnt need any changes
+- vite.config.js needs a /ws proxy with ws: true for npm run dev, same idea as /api
+- the frontend uses wss:// on the live site (https) and ws:// locally. new WebSocket(url), onopen, onmessage, send only takes strings so JSON.stringify
+- server keeps a Set of sockets for each group code so sendToGroup only goes to that group, not everyone like simon
+- the browser sends the cookie with the websocket request too, so the server can check the token + that youre in the group before subscribing you
+- fetch once AFTER the subscribed message so you dont miss someone who joined in between
+- close the socket in the useEffect cleanup like clearInterval
+- ping every 10 sec cleans up dead connections
+- zsh: ! inside double quotes breaks git commit -m. use single quotes
