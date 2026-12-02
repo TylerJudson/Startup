@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { connectToGroup } from '../groupSocket.js';
 
 function getFriends() {
     const players = JSON.parse(localStorage.getItem('players') || '["You", "Kate", "Conner", "Lily"]');
@@ -14,7 +15,7 @@ export function Vote() {
     const [index, setIndex] = React.useState(0);
     const [yesVotes, setYesVotes] = React.useState([]);
     const [finished, setFinished] = React.useState(false);
-    const [allVoted, setAllVoted] = React.useState(false);
+    const [progress, setProgress] = React.useState({ voted: 0, playerCount: 0 });
     const [friends, setFriends] = React.useState(getFriends());
     const [error, setError] = React.useState('');
     const navigate = useNavigate();
@@ -53,30 +54,32 @@ export function Vote() {
         return () => clearInterval(timer);
     }, [restaurants]);
 
-    // AFTER YOU VOTE, ASK THE SERVICE IF EVERYONE ELSE HAS TOO
+    // THE WEBSOCKET TELLS US EVERY TIME SOMEONE IN THE GROUP FINISHES VOTING
     React.useEffect(() => {
-        if (!finished) return;
-
         async function checkVotes() {
             const response = await fetch(`/api/group/${groupCode}/results`);
             const results = await response.json();
-            if (results.voted >= results.playerCount) {
-                setAllVoted(true);
-            }
+            setProgress({ voted: results.voted, playerCount: results.playerCount });
         }
 
-        checkVotes();
-        const timer = setInterval(checkVotes, 2000);
-        return () => clearInterval(timer);
-    }, [finished]);
+        const socket = connectToGroup(groupCode, (message) => {
+            if (message.type === 'subscribed') {
+                // CATCHES ANYONE WHO VOTED BEFORE WE CONNECTED
+                checkVotes();
+            } else if (message.type === 'voted') {
+                setProgress({ voted: message.voted, playerCount: message.playerCount });
+            }
+        });
+
+        return () => socket.close();
+    }, []);
 
     // EVERYONE IS DONE SO EVERY SCREEN GOES TO THE RESULTS
     React.useEffect(() => {
-        const everyoneDone = friends.every((friend) => friend.progress >= restaurants.length);
-        if (finished && allVoted && everyoneDone) {
+        if (finished && progress.playerCount > 0 && progress.voted >= progress.playerCount) {
             navigate('/results');
         }
-    }, [finished, allVoted, friends]);
+    }, [finished, progress]);
 
     async function vote(yes) {
         let votes = yesVotes;
@@ -88,11 +91,12 @@ export function Vote() {
         if (index + 1 < restaurants.length) {
             setIndex(index + 1);
         } else {
-            await fetch(`/api/group/${groupCode}/vote`, {
+            const response = await fetch(`/api/group/${groupCode}/vote`, {
                 method: 'POST',
                 body: JSON.stringify({ votes: votes }),
                 headers: { 'Content-Type': 'application/json' },
             });
+            setProgress(await response.json());
             setFinished(true);
         }
     }
@@ -133,6 +137,8 @@ export function Vote() {
                     </div>
                 </>
             )}
+
+            <p>{progress.voted} of {progress.playerCount} people have voted</p>
 
             <div className="status">
                 {friends.map((friend) => (
