@@ -2,21 +2,17 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { connectToGroup } from '../groupSocket.js';
 
-function getFriends() {
-    const players = JSON.parse(localStorage.getItem('players') || '["You", "Kate", "Conner", "Lily"]');
-    return players
-        .filter((name) => name !== 'You')
-        .map((name) => ({ name: name, progress: 0 }));
-}
-
 export function Vote() {
     const groupCode = localStorage.getItem('groupCode');
+    const userName = localStorage.getItem('userName');
+    // THE REAL PEOPLE IN THE GROUP, SAVED BY THE WAITING PAGE
+    const players = JSON.parse(localStorage.getItem('players') || '[]');
     const [restaurants, setRestaurants] = React.useState([]);
     const [index, setIndex] = React.useState(0);
     const [yesVotes, setYesVotes] = React.useState([]);
     const [finished, setFinished] = React.useState(false);
     const [progress, setProgress] = React.useState({ voted: 0, playerCount: 0 });
-    const [friends, setFriends] = React.useState(getFriends());
+    const [whoVoted, setWhoVoted] = React.useState([]);
     const [error, setError] = React.useState('');
     const navigate = useNavigate();
 
@@ -35,31 +31,18 @@ export function Vote() {
             });
     }, []);
 
-    // FAKE FRIEND PROGRESS UNTIL THE WEBSOCKET
-    React.useEffect(() => {
-        if (restaurants.length === 0) return;
-
-        const timer = setInterval(() => {
-            setFriends((current) => {
-                const updated = current.map((friend) => ({ ...friend }));
-                const notDone = updated.filter((friend) => friend.progress < restaurants.length);
-                if (notDone.length > 0) {
-                    const pick = notDone[Math.floor(Math.random() * notDone.length)];
-                    pick.progress++;
-                }
-                return updated;
-            });
-        }, 1500);
-
-        return () => clearInterval(timer);
-    }, [restaurants]);
-
     // THE WEBSOCKET TELLS US EVERY TIME SOMEONE IN THE GROUP FINISHES VOTING
     React.useEffect(() => {
+        // SAME NAMES AS THE WAITING PAGE SO WE CAN MATCH THEM TO THE PLAYERS
+        function showWhoVoted(emails) {
+            setWhoVoted(emails.map((email) => (email === userName ? 'You' : email.split('@')[0])));
+        }
+
         async function checkVotes() {
             const response = await fetch(`/api/group/${groupCode}/results`);
             const results = await response.json();
             setProgress({ voted: results.voted, playerCount: results.playerCount });
+            showWhoVoted(results.whoVoted);
         }
 
         const socket = connectToGroup(groupCode, (message) => {
@@ -68,6 +51,7 @@ export function Vote() {
                 checkVotes();
             } else if (message.type === 'voted') {
                 setProgress({ voted: message.voted, playerCount: message.playerCount });
+                showWhoVoted(message.whoVoted);
             }
         });
 
@@ -141,10 +125,10 @@ export function Vote() {
             <p>{progress.voted} of {progress.playerCount} people have voted</p>
 
             <div className="status">
-                {friends.map((friend) => (
-                    <span key={friend.name}>
-                        <b>{friend.name}: </b>
-                        {friend.progress >= restaurants.length ? 'Done' : friend.progress + '/' + restaurants.length}
+                {players.filter((name) => name !== 'You').map((name) => (
+                    <span key={name}>
+                        <b>{name}: </b>
+                        {whoVoted.includes(name) ? 'Done' : 'Voting...'}
                     </span>
                 ))}
             </div>
