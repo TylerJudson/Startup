@@ -41,6 +41,10 @@ export function Vote() {
         async function checkVotes() {
             const response = await fetch(`/api/group/${groupCode}/results`);
             const results = await response.json();
+            if (!response.ok) {
+                setError(results.msg);
+                return;
+            }
             setProgress({ voted: results.voted, playerCount: results.playerCount });
             showWhoVoted(results.whoVoted);
         }
@@ -49,6 +53,8 @@ export function Vote() {
             if (message.type === 'subscribed') {
                 // CATCHES ANYONE WHO VOTED BEFORE WE CONNECTED
                 checkVotes();
+            } else if (message.type === 'error') {
+                setError(message.msg);
             } else if (message.type === 'voted') {
                 setProgress({ voted: message.voted, playerCount: message.playerCount });
                 showWhoVoted(message.whoVoted);
