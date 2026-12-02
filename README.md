@@ -287,3 +287,28 @@ For this deliverable I did the following.
       up in MongoDB, and logout sets the token to null so the old cookie stops working.
       The database login is in dbConfig.json, which is in .gitignore so it never goes
       to GitHub.
+
+## WebSocket Deliverable
+
+For this deliverable I did the following.
+
+- [x] I completed the prerequisites for this deliverable (Simon WebSocket deployed, GitHub link, Git commits)
+- [x] **Backend listens for WebSocket connection** - service/peerProxy.js makes a
+      WebSocketServer on the same http server as express (port 4000). After connecting,
+      the page sends a subscribe message with its group code. The server checks the
+      login cookie and that you are in the group, then keeps a set of connections for
+      each group code. Dead connections get cleaned up with a ping every 10 seconds.
+- [x] **Frontend makes WebSocket connection** - src/groupSocket.js connects to /ws
+      (wss on the live site) and subscribes to your group. The waiting page and the vote
+      page both use it. vite.config.js proxies /ws to the backend for npm run dev.
+- [x] **Data sent over WebSocket connection** - The server pushes to everyone in the
+      group when someone joins (the new member list), when the host starts voting (the
+      location), and every time someone finishes voting (how many voted and who).
+- [x] **WebSocket data displayed in the application interface** - The Joined list on the
+      waiting page updates the moment someone joins, everyone gets moved to the vote
+      page when the host starts, and the vote page shows "2 of 3 people have voted" and
+      Done or Voting... next to each person. When the last person votes every screen
+      jumps to the results at the same time. This replaced the old polling.
+- [x] **The application is fully functional** - The fake friends (Kate, Conner, Lily) are
+      gone. Everyone in the list is a real logged in person in your group, and nothing
+      is mocked anymore.
