@@ -38,7 +38,8 @@ apiRouter.get('/health', (_req, res) => {
 
 // REGISTER
 apiRouter.post('/auth/create', async (req, res) => {
-    if (!req.body.email || !req.body.password) {
+    // HAS TO BE A STRING OR MONGO COULD READ IT AS A SEARCH LIKE { $regex: ... }
+    if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string' || !req.body.email || !req.body.password) {
         res.status(400).send({ msg: 'Missing email or password' });
     } else if (await findUser('email', req.body.email)) {
         res.status(409).send({ msg: 'Existing user' });
@@ -52,8 +53,8 @@ apiRouter.post('/auth/create', async (req, res) => {
 
 // LOGIN
 apiRouter.put('/auth/login', async (req, res) => {
-    // BCRYPT THROWS IF THE PASSWORD IS MISSING SO CHECK FIRST
-    if (!req.body.email || !req.body.password) {
+    // BCRYPT THROWS IF THE PASSWORD IS MISSING SO CHECK FIRST, AND BOTH HAVE TO BE STRINGS
+    if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string' || !req.body.email || !req.body.password) {
         res.status(400).send({ msg: 'Missing email or password' });
         return;
     }
